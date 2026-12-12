@@ -2,6 +2,7 @@
 
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
@@ -44,8 +45,16 @@ def generate_launch_description():
         launch_arguments={
             "ur_type": "ur5e",
             "use_sim_time": "true",
-            "launch_rviz": LaunchConfiguration("rviz"),
+            "launch_rviz": "false",
         }.items(),
+    )
+
+    # Our own RViz layout, which adds the camera and the detected objects.
+    rviz = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource(
+            share_path("sorting_cell_bringup", "launch", "rviz.launch.py")
+        ),
+        condition=IfCondition(LaunchConfiguration("rviz")),
     )
 
     # Camera topics, plus the services used to add and remove objects.
@@ -74,4 +83,17 @@ def generate_launch_description():
         output="screen",
     )
 
-    return LaunchDescription([*arguments, simulation, moveit, bridge, cloud_bridge])
+    perception = Node(
+        package="sorting_cell_perception",
+        executable="perception_node",
+        name="perception_node",
+        parameters=[
+            share_path("sorting_cell_perception", "config", "perception.yaml"),
+            {"use_sim_time": True},
+        ],
+        output="screen",
+    )
+
+    return LaunchDescription(
+        [*arguments, simulation, moveit, rviz, bridge, cloud_bridge, perception]
+    )
