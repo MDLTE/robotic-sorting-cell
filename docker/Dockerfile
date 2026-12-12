@@ -17,6 +17,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
       ros-jazzy-ros2-controllers \
       ros-jazzy-ur-description \
       ros-jazzy-ur-moveit-config \
+      ros-jazzy-ur-robot-driver \
       ros-jazzy-ur-simulation-gz \
     && rm -rf /var/lib/apt/lists/*
 
