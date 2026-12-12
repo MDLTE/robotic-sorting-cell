@@ -1,0 +1,10 @@
+# See object_detector.hpp for the rest of the parameters.
+perception_node:
+  ros__parameters:
+    robot_frame: base_link
+    # Pick area in the robot frame, in meters. The table surface is at z = 0.
+    workspace_min: [0.30, -0.32, -0.03]
+    workspace_max: [0.74, 0.32, 0.12]
+    # Limits for the sides and height of an object.
+    min_size: 0.02
+    max_size: 0.07
