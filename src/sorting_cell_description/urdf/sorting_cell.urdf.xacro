@@ -3,6 +3,7 @@
 <robot xmlns:xacro="http://wiki.ros.org/xacro" name="ur5e">
   <xacro:include filename="$(find ur_description)/urdf/ur_macro.xacro"/>
   <xacro:include filename="$(find ur_simulation_gz)/urdf/ur_gz.ros2_control.xacro"/>
+  <xacro:include filename="cell.xacro"/>
 
   <!-- Controllers file, set by the launch file. -->
   <xacro:arg name="simulation_controllers" default=""/>
@@ -10,21 +11,6 @@
   <xacro:property name="ur_config" value="$(find ur_description)/config/ur5e"/>
 
   <link name="world"/>
-
-  <!-- Collision-only floor, so MoveIt does not plan through the ground.
-       Its top sits 1 cm below the robot base to avoid touching it. -->
-  <link name="floor">
-    <collision>
-      <geometry>
-        <box size="4 4 0.02"/>
-      </geometry>
-    </collision>
-  </link>
-  <joint name="floor_joint" type="fixed">
-    <parent link="world"/>
-    <child link="floor"/>
-    <origin xyz="0 0 -0.02" rpy="0 0 0"/>
-  </joint>
 
   <xacro:ur_robot
     name="ur5e"
@@ -38,7 +24,7 @@
     safety_pos_margin="0.15"
     safety_k_position="20"
     force_abs_paths="true">
-    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <origin xyz="0 0 ${table_height}" rpy="0 0 0"/>
   </xacro:ur_robot>
 
   <xacro:ur_ros2_control name="ur5e" tf_prefix=""/>

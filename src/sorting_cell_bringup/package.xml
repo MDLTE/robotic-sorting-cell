@@ -10,6 +10,8 @@
 
   <exec_depend>launch</exec_depend>
   <exec_depend>launch_ros</exec_depend>
+  <exec_depend>ros_gz_bridge</exec_depend>
+  <exec_depend>ros_gz_interfaces</exec_depend>
   <exec_depend>sorting_cell_description</exec_depend>
   <exec_depend>ur_moveit_config</exec_depend>
   <exec_depend>ur_robot_driver</exec_depend>

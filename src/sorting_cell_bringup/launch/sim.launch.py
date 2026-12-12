@@ -4,6 +4,7 @@ from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
+from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
 
@@ -47,4 +48,30 @@ def generate_launch_description():
         }.items(),
     )
 
-    return LaunchDescription([*arguments, simulation, moveit])
+    # Camera topics, plus the services used to add and remove objects.
+    bridge = Node(
+        package="ros_gz_bridge",
+        executable="parameter_bridge",
+        name="cell_bridge",
+        parameters=[
+            {
+                "config_file": share_path("sorting_cell_bringup", "config", "bridge.yaml"),
+                "use_sim_time": True,
+            }
+        ],
+        output="screen",
+    )
+
+    # Gazebo labels the point cloud with the optical frame, but its points are in
+    # camera_link (x forward). The override applies to every topic of a bridge,
+    # so the cloud needs its own.
+    cloud_bridge = Node(
+        package="ros_gz_bridge",
+        executable="parameter_bridge",
+        name="cloud_bridge",
+        arguments=["/camera/points@sensor_msgs/msg/PointCloud2[gz.msgs.PointCloudPacked"],
+        parameters=[{"override_frame_id": "camera_link", "use_sim_time": True}],
+        output="screen",
+    )
+
+    return LaunchDescription([*arguments, simulation, moveit, bridge, cloud_bridge])

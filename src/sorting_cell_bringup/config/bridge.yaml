@@ -1,0 +1,29 @@
+# Camera. The launch file bridges the point cloud separately.
+- ros_topic_name: /camera/color/image_raw
+  gz_topic_name: /camera/image
+  ros_type_name: sensor_msgs/msg/Image
+  gz_type_name: gz.msgs.Image
+  direction: GZ_TO_ROS
+
+- ros_topic_name: /camera/depth/image_raw
+  gz_topic_name: /camera/depth_image
+  ros_type_name: sensor_msgs/msg/Image
+  gz_type_name: gz.msgs.Image
+  direction: GZ_TO_ROS
+
+- ros_topic_name: /camera/camera_info
+  gz_topic_name: /camera/camera_info
+  ros_type_name: sensor_msgs/msg/CameraInfo
+  gz_type_name: gz.msgs.CameraInfo
+  direction: GZ_TO_ROS
+
+# Object spawning
+- service_name: /world/sorting_cell/create
+  ros_type_name: ros_gz_interfaces/srv/SpawnEntity
+  gz_req_type_name: gz.msgs.EntityFactory
+  gz_rep_type_name: gz.msgs.Boolean
+
+- service_name: /world/sorting_cell/remove
+  ros_type_name: ros_gz_interfaces/srv/DeleteEntity
+  gz_req_type_name: gz.msgs.Entity
+  gz_rep_type_name: gz.msgs.Boolean

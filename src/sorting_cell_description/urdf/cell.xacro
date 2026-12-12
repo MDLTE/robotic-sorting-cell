@@ -1,0 +1,151 @@
+<?xml version="1.0"?>
+<!-- Static parts of the cell (floor, pedestal, table, bins and camera mast).
+     The world origin is on the floor below the robot, with x towards the table.
+
+     Do not write a colon followed by a space in these comments. The launch file
+     passes the URDF through a YAML parser, which fails on them. -->
+<robot xmlns:xacro="http://wiki.ros.org/xacro">
+  <xacro:property name="table_height" value="0.70"/>
+  <xacro:property name="camera_x" value="0.50"/>
+  <xacro:property name="camera_z" value="1.70"/>
+  <xacro:property name="bin_size" value="0.20"/>
+  <xacro:property name="bin_height" value="0.10"/>
+  <xacro:property name="bin_wall" value="0.005"/>
+
+  <!-- Box with the same visual and collision shape. xyz is its center. -->
+  <xacro:macro name="cell_box" params="size xyz color rgba">
+    <visual>
+      <origin xyz="${xyz}" rpy="0 0 0"/>
+      <geometry><box size="${size}"/></geometry>
+      <material name="${color}"><color rgba="${rgba}"/></material>
+    </visual>
+    <collision>
+      <origin xyz="${xyz}" rpy="0 0 0"/>
+      <geometry><box size="${size}"/></geometry>
+    </collision>
+  </xacro:macro>
+
+  <!-- Open box standing on the table. x and y are the center of the bin. -->
+  <xacro:macro name="bin" params="x y color rgba">
+    <xacro:property name="wall_z" value="${table_height + bin_height / 2}"/>
+    <xacro:property name="wall_offset" value="${(bin_size - bin_wall) / 2}"/>
+    <xacro:cell_box color="${color}" rgba="${rgba}" size="${bin_size} ${bin_size} ${bin_wall}"
+      xyz="${x} ${y} ${table_height + bin_wall / 2}"/>
+    <xacro:cell_box color="${color}" rgba="${rgba}" size="${bin_wall} ${bin_size} ${bin_height}"
+      xyz="${x - wall_offset} ${y} ${wall_z}"/>
+    <xacro:cell_box color="${color}" rgba="${rgba}" size="${bin_wall} ${bin_size} ${bin_height}"
+      xyz="${x + wall_offset} ${y} ${wall_z}"/>
+    <xacro:cell_box color="${color}" rgba="${rgba}" size="${bin_size} ${bin_wall} ${bin_height}"
+      xyz="${x} ${y - wall_offset} ${wall_z}"/>
+    <xacro:cell_box color="${color}" rgba="${rgba}" size="${bin_size} ${bin_wall} ${bin_height}"
+      xyz="${x} ${y + wall_offset} ${wall_z}"/>
+  </xacro:macro>
+
+  <!-- Frame at the center of the bin opening, used as the drop target. -->
+  <xacro:macro name="bin_frame" params="name x y">
+    <link name="bin_${name}"/>
+    <joint name="bin_${name}_joint" type="fixed">
+      <parent link="cell"/>
+      <child link="bin_${name}"/>
+      <origin xyz="${x} ${y} ${table_height + bin_height}" rpy="0 0 0"/>
+    </joint>
+  </xacro:macro>
+
+  <!-- Everything is one link. MoveIt does not check a link against itself, so
+       the parts can touch without needing exceptions in the SRDF. -->
+  <link name="cell">
+    <!-- Gazebo drops links without inertia. -->
+    <inertial>
+      <mass value="100"/>
+      <inertia ixx="10" ixy="0" ixz="0" iyy="10" iyz="0" izz="10"/>
+    </inertial>
+
+    <!-- Collision-only floor, just below the Gazebo ground plane. -->
+    <collision>
+      <origin xyz="0 0 -0.02" rpy="0 0 0"/>
+      <geometry><box size="4 4 0.02"/></geometry>
+    </collision>
+
+    <!-- The pedestal stops 5 mm below the robot base to avoid touching it. -->
+    <xacro:cell_box color="dark_gray" rgba="0.25 0.25 0.28 1"
+      size="0.20 0.20 ${table_height - 0.005}" xyz="0 0 ${(table_height - 0.005) / 2}"/>
+
+    <!-- Table top and four legs. -->
+    <xacro:cell_box color="table_gray" rgba="0.75 0.75 0.75 1"
+      size="0.70 1.40 0.04" xyz="0.55 0 ${table_height - 0.02}"/>
+    <xacro:property name="leg_height" value="${table_height - 0.04}"/>
+    <xacro:cell_box color="dark_gray" rgba="0.25 0.25 0.28 1"
+      size="0.05 0.05 ${leg_height}" xyz="0.24 -0.66 ${leg_height / 2}"/>
+    <xacro:cell_box color="dark_gray" rgba="0.25 0.25 0.28 1"
+      size="0.05 0.05 ${leg_height}" xyz="0.24 0.66 ${leg_height / 2}"/>
+    <xacro:cell_box color="dark_gray" rgba="0.25 0.25 0.28 1"
+      size="0.05 0.05 ${leg_height}" xyz="0.86 -0.66 ${leg_height / 2}"/>
+    <xacro:cell_box color="dark_gray" rgba="0.25 0.25 0.28 1"
+      size="0.05 0.05 ${leg_height}" xyz="0.86 0.66 ${leg_height / 2}"/>
+
+    <!-- Camera mast behind the table, with a beam over the pick area. -->
+    <xacro:cell_box color="dark_gray" rgba="0.25 0.25 0.28 1"
+      size="0.04 0.04 1.78" xyz="0.95 0 0.89"/>
+    <xacro:cell_box color="dark_gray" rgba="0.25 0.25 0.28 1"
+      size="0.47 0.04 0.04" xyz="0.735 0 1.76"/>
+    <!-- Camera body. -->
+    <xacro:cell_box color="black" rgba="0.05 0.05 0.05 1"
+      size="0.03 0.09 0.03" xyz="${camera_x} 0 ${camera_z + 0.025}"/>
+
+    <xacro:bin x="0.30" y="0.45" color="bin_red" rgba="0.8 0.1 0.1 1"/>
+    <xacro:bin x="0.54" y="0.45" color="bin_green" rgba="0.1 0.6 0.15 1"/>
+    <xacro:bin x="0.30" y="-0.45" color="bin_blue" rgba="0.1 0.2 0.8 1"/>
+    <xacro:bin x="0.54" y="-0.45" color="bin_yellow" rgba="0.85 0.75 0.1 1"/>
+  </link>
+  <joint name="cell_joint" type="fixed">
+    <parent link="world"/>
+    <child link="cell"/>
+  </joint>
+
+  <xacro:bin_frame name="red" x="0.30" y="0.45"/>
+  <xacro:bin_frame name="green" x="0.54" y="0.45"/>
+  <xacro:bin_frame name="blue" x="0.30" y="-0.45"/>
+  <xacro:bin_frame name="yellow" x="0.54" y="-0.45"/>
+
+  <!-- RGB-D camera looking straight down. camera_link has x forward (REP 103)
+       and camera_optical_frame has z forward, as image data expects. -->
+  <link name="camera_link">
+    <inertial>
+      <mass value="0.1"/>
+      <inertia ixx="1e-4" ixy="0" ixz="0" iyy="1e-4" iyz="0" izz="1e-4"/>
+    </inertial>
+  </link>
+  <joint name="camera_joint" type="fixed">
+    <parent link="cell"/>
+    <child link="camera_link"/>
+    <origin xyz="${camera_x} 0 ${camera_z}" rpy="0 ${pi / 2} 0"/>
+  </joint>
+  <link name="camera_optical_frame"/>
+  <joint name="camera_optical_joint" type="fixed">
+    <parent link="camera_link"/>
+    <child link="camera_optical_frame"/>
+    <origin xyz="0 0 0" rpy="${-pi / 2} 0 ${-pi / 2}"/>
+  </joint>
+
+  <gazebo reference="camera_link">
+    <sensor name="camera" type="rgbd_camera">
+      <topic>camera</topic>
+      <gz_frame_id>camera_link</gz_frame_id>
+      <update_rate>15</update_rate>
+      <always_on>true</always_on>
+      <camera>
+        <horizontal_fov>1.05</horizontal_fov>
+        <optical_frame_id>camera_optical_frame</optical_frame_id>
+        <image>
+          <width>640</width>
+          <height>480</height>
+          <format>R8G8B8</format>
+        </image>
+        <clip>
+          <near>0.1</near>
+          <far>3.0</far>
+        </clip>
+      </camera>
+    </sensor>
+  </gazebo>
+</robot>
