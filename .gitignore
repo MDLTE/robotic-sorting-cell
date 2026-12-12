@@ -1,0 +1,28 @@
+# Local notes
+CLAUDE.md
+INICIO.md
+.claude/
+
+# ROS 2 / colcon build output
+build/
+install/
+log/
+
+# Python
+__pycache__/
+*.pyc
+
+# C++ tooling
+.cache/
+compile_commands.json
+
+# Editor
+.vscode/
+
+# Secrets and local environment
+.env
+
+# Recorded data
+*.bag
+*.db3
+*.mcap
