@@ -1,0 +1,51 @@
+<?xml version="1.0"?>
+<!-- The robot name must match the one in the SRDF of ur_moveit_config. -->
+<robot xmlns:xacro="http://wiki.ros.org/xacro" name="ur5e">
+  <xacro:include filename="$(find ur_description)/urdf/ur_macro.xacro"/>
+  <xacro:include filename="$(find ur_simulation_gz)/urdf/ur_gz.ros2_control.xacro"/>
+
+  <!-- Controllers file, set by the launch file. -->
+  <xacro:arg name="simulation_controllers" default=""/>
+
+  <xacro:property name="ur_config" value="$(find ur_description)/config/ur5e"/>
+
+  <link name="world"/>
+
+  <!-- Collision-only floor, so MoveIt does not plan through the ground.
+       Its top sits 1 cm below the robot base to avoid touching it. -->
+  <link name="floor">
+    <collision>
+      <geometry>
+        <box size="4 4 0.02"/>
+      </geometry>
+    </collision>
+  </link>
+  <joint name="floor_joint" type="fixed">
+    <parent link="world"/>
+    <child link="floor"/>
+    <origin xyz="0 0 -0.02" rpy="0 0 0"/>
+  </joint>
+
+  <xacro:ur_robot
+    name="ur5e"
+    tf_prefix=""
+    parent="world"
+    joint_limits_parameters_file="${ur_config}/joint_limits.yaml"
+    kinematics_parameters_file="${ur_config}/default_kinematics.yaml"
+    physical_parameters_file="${ur_config}/physical_parameters.yaml"
+    visual_parameters_file="${ur_config}/visual_parameters.yaml"
+    safety_limits="true"
+    safety_pos_margin="0.15"
+    safety_k_position="20"
+    force_abs_paths="true">
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+  </xacro:ur_robot>
+
+  <xacro:ur_ros2_control name="ur5e" tf_prefix=""/>
+
+  <gazebo>
+    <plugin filename="gz_ros2_control-system" name="gz_ros2_control::GazeboSimROS2ControlPlugin">
+      <parameters>$(arg simulation_controllers)</parameters>
+    </plugin>
+  </gazebo>
+</robot>
