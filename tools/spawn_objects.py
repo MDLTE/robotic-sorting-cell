@@ -12,6 +12,7 @@ import math
 import random
 import subprocess
 import sys
+import time
 
 import rclpy
 from ros_gz_interfaces.msg import Entity
@@ -79,11 +80,30 @@ def random_positions(count, rng):
 
 
 def existing_objects():
-    output = subprocess.run(
-        ["gz", "model", "--list"], capture_output=True, text=True, check=True, timeout=15
-    ).stdout
-    names = (line.strip().removeprefix("- ") for line in output.splitlines())
-    return [name for name in names if name.startswith(PREFIX)]
+    # The command sometimes times out without reporting an error. The ground
+    # plane is always there, so a list without it is not valid.
+    for _ in range(5):
+        output = subprocess.run(
+            ["gz", "model", "--list"], capture_output=True, text=True, timeout=15
+        ).stdout
+        names = [line.strip().removeprefix("- ") for line in output.splitlines()]
+        if "ground_plane" in names:
+            return [name for name in names if name.startswith(PREFIX)]
+    sys.exit("Could not list the objects in Gazebo, is the simulation running?")
+
+
+def wait_for_objects(names):
+    """Wait until exactly these objects are in the simulation.
+
+    The services only report that Gazebo queued the request. In particular, it
+    drops a new object if one with the same name is still being removed.
+    """
+    expected = set(names)
+    for _ in range(20):
+        if set(existing_objects()) == expected:
+            return
+        time.sleep(0.1)
+    sys.exit(f"Gazebo did not update the objects, expected: {sorted(expected)}")
 
 
 def call(node, client, request):
@@ -94,6 +114,49 @@ def call(node, client, request):
     return future.done() and future.result().success
 
 
+class ObjectSpawner:
+    """Adds and removes objects in the running simulation."""
+
+    def __init__(self, node):
+        self._node = node
+        self._create = node.create_client(SpawnEntity, f"/world/{WORLD}/create")
+        self._remove = node.create_client(DeleteEntity, f"/world/{WORLD}/remove")
+
+    def clear(self):
+        for name in existing_objects():
+            request = DeleteEntity.Request()
+            request.entity.name = name
+            request.entity.type = Entity.MODEL
+            if not call(self._node, self._remove, request):
+                sys.exit(f"Could not remove {name}")
+        wait_for_objects([])
+
+    def spawn(self, count, rng):
+        """Add random objects to an empty table and return them as dictionaries."""
+        objects = []
+        for i, (x, y) in enumerate(random_positions(count, rng)):
+            shape = rng.choice(list(SHAPES))
+            color = rng.choice(list(COLORS))
+            yaw = rng.uniform(-math.pi, math.pi)
+
+            request = SpawnEntity.Request()
+            factory = request.entity_factory
+            factory.name = f"{PREFIX}{i}_{color}_{shape}"
+            factory.sdf = object_sdf(shape, color)
+            factory.pose.position.x = x
+            factory.pose.position.y = y
+            factory.pose.position.z = TABLE_HEIGHT + SIZE / 2 + 0.002
+            factory.pose.orientation.z = math.sin(yaw / 2)
+            factory.pose.orientation.w = math.cos(yaw / 2)
+            if not call(self._node, self._create, request):
+                sys.exit(f"Could not create {factory.name}")
+            objects.append(
+                {"name": factory.name, "color": color, "shape": shape, "x": x, "y": y, "yaw": yaw}
+            )
+        wait_for_objects(item["name"] for item in objects)
+        return objects
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--count", type=int, default=6, help="number of objects (default: 6)")
@@ -101,38 +164,14 @@ def main():
     parser.add_argument("--clear", action="store_true", help="only remove the objects")
     args = parser.parse_args()
 
-    rng = random.Random(args.seed)
-    positions = [] if args.clear else random_positions(args.count, rng)
-
     rclpy.init()
     node = rclpy.create_node("spawn_objects")
-    create = node.create_client(SpawnEntity, f"/world/{WORLD}/create")
-    remove = node.create_client(DeleteEntity, f"/world/{WORLD}/remove")
-
-    for name in existing_objects():
-        request = DeleteEntity.Request()
-        request.entity.name = name
-        request.entity.type = Entity.MODEL
-        if not call(node, remove, request):
-            sys.exit(f"Could not remove {name}")
-
-    for i, (x, y) in enumerate(positions):
-        shape = rng.choice(list(SHAPES))
-        color = rng.choice(list(COLORS))
-        yaw = rng.uniform(-math.pi, math.pi)
-
-        request = SpawnEntity.Request()
-        factory = request.entity_factory
-        factory.name = f"{PREFIX}{i}_{color}_{shape}"
-        factory.sdf = object_sdf(shape, color)
-        factory.pose.position.x = x
-        factory.pose.position.y = y
-        factory.pose.position.z = TABLE_HEIGHT + SIZE / 2 + 0.002
-        factory.pose.orientation.z = math.sin(yaw / 2)
-        factory.pose.orientation.w = math.cos(yaw / 2)
-        if not call(node, create, request):
-            sys.exit(f"Could not create {factory.name}")
-        print(f"{factory.name:28} x={x:.3f} y={y:+.3f} yaw={math.degrees(yaw):+.0f}")
+    spawner = ObjectSpawner(node)
+    spawner.clear()
+    if not args.clear:
+        for item in spawner.spawn(args.count, random.Random(args.seed)):
+            yaw = math.degrees(item["yaw"])
+            print(f"{item['name']:28} x={item['x']:.3f} y={item['y']:+.3f} yaw={yaw:+.0f}")
 
     node.destroy_node()
     rclpy.shutdown()
