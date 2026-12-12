@@ -1,0 +1,23 @@
+name: sorting-cell
+
+services:
+  dev:
+    build:
+      context: .
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    image: sorting-cell:jazzy
+    # Keep the container alive; open shells with "docker compose exec dev bash".
+    command: sleep infinity
+    init: true
+    gpus: all
+    shm_size: 1gb
+    environment:
+      DISPLAY: ${DISPLAY}
+      NVIDIA_DRIVER_CAPABILITIES: all
+      # X11 shared memory does not work across the container boundary.
+      QT_X11_NO_MITSHM: "1"
+    volumes:
+      - ..:/ws
+      - /tmp/.X11-unix:/tmp/.X11-unix
