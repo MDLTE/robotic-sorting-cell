@@ -1,0 +1,56 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# A new push replaces the run of the previous one.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # Starts from a plain ROS image and installs only what the packages declare,
+    # so a missing dependency in a package.xml fails here.
+    container: ros:jazzy
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install dependencies
+        run: |
+          apt-get update
+          rosdep update
+          rosdep install --from-paths src --ignore-src -y
+
+      - name: Build
+        run: |
+          source /opt/ros/jazzy/setup.bash
+          colcon build --event-handlers console_direct+
+
+      - name: Test
+        run: |
+          source install/setup.bash
+          colcon test --event-handlers console_direct+
+          colcon test-result --verbose
+
+      - name: Check the robot model, the world and the launch files
+        run: |
+          source install/setup.bash
+          apt-get install -y liburdfdom-tools
+          xacro src/sorting_cell_description/urdf/sorting_cell.urdf.xacro > /tmp/cell.urdf
+          check_urdf /tmp/cell.urdf
+          xacro src/sorting_cell_moveit_config/srdf/sorting_cell.srdf.xacro > /dev/null
+          gz sdf --check src/sorting_cell_description/worlds/sorting_cell.sdf
+          for file in src/sorting_cell_bringup/launch/*.launch.py; do
+            ros2 launch sorting_cell_bringup "$(basename "$file")" --show-args
+          done
