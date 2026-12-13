@@ -1,0 +1,55 @@
+<?xml version="1.0"?>
+<!-- Suction gripper mounted on tool0. suction_tip is the center of the cup, with
+     z pointing out of it. -->
+<robot xmlns:xacro="http://wiki.ros.org/xacro">
+  <xacro:property name="suction_length" value="0.12"/>
+  <xacro:property name="cup_radius" value="0.012"/>
+  <xacro:property name="cup_height" value="0.02"/>
+
+  <link name="suction_gripper">
+    <inertial>
+      <origin xyz="0 0 ${suction_length / 2}" rpy="0 0 0"/>
+      <mass value="0.3"/>
+      <inertia ixx="4e-4" ixy="0" ixz="0" iyy="4e-4" iyz="0" izz="6e-5"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 ${(suction_length - cup_height) / 2}" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.02" length="${suction_length - cup_height}"/></geometry>
+      <material name="gripper_gray"><color rgba="0.35 0.35 0.4 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 ${suction_length - cup_height / 2}" rpy="0 0 0"/>
+      <geometry><cylinder radius="${cup_radius}" length="${cup_height}"/></geometry>
+      <material name="cup_orange"><color rgba="0.9 0.4 0.05 1"/></material>
+    </visual>
+    <collision>
+      <origin xyz="0 0 ${(suction_length - cup_height) / 2}" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.02" length="${suction_length - cup_height}"/></geometry>
+    </collision>
+    <collision>
+      <origin xyz="0 0 ${suction_length - cup_height / 2}" rpy="0 0 0"/>
+      <geometry><cylinder radius="${cup_radius}" length="${cup_height}"/></geometry>
+    </collision>
+  </link>
+  <joint name="suction_gripper_joint" type="fixed">
+    <parent link="tool0"/>
+    <child link="suction_gripper"/>
+  </joint>
+  <link name="suction_tip"/>
+  <joint name="suction_tip_joint" type="fixed">
+    <parent link="suction_gripper"/>
+    <child link="suction_tip"/>
+    <origin xyz="0 0 ${suction_length}" rpy="0 0 0"/>
+  </joint>
+
+  <!-- Gazebo merges the links joined by fixed joints, so the gripper becomes part
+       of wrist_3_link, which has the same origin as tool0. -->
+  <gazebo>
+    <plugin filename="SuctionGripper" name="sorting_cell_gazebo::SuctionGripper">
+      <link>wrist_3_link</link>
+      <tip_offset>${suction_length}</tip_offset>
+      <cup_radius>${cup_radius}</cup_radius>
+      <failure_rate>$(optenv SUCTION_FAILURE_RATE 0.0)</failure_rate>
+    </plugin>
+  </gazebo>
+</robot>
