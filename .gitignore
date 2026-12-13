@@ -1,8 +1,3 @@
-# Local notes
-CLAUDE.md
-INICIO.md
-.claude/
-
 # ROS 2 / colcon build output
 build/
 install/
