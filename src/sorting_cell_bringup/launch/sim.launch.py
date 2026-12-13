@@ -1,7 +1,7 @@
 """Start the sorting cell in Gazebo, with MoveIt and RViz."""
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
+from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, SetEnvironmentVariable
 from launch.conditions import IfCondition
 from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
@@ -19,7 +19,18 @@ def generate_launch_description():
     arguments = [
         DeclareLaunchArgument("gui", default_value="true", description="Open the Gazebo window."),
         DeclareLaunchArgument("rviz", default_value="true", description="Open RViz."),
+        DeclareLaunchArgument(
+            "suction_failure_rate",
+            default_value="0.0",
+            description="Share of grasps that fail on purpose, from 0 to 1.",
+        ),
     ]
+
+    # Read by the robot model. The launch file that expands it does not accept
+    # extra arguments.
+    failure_rate = SetEnvironmentVariable(
+        "SUCTION_FAILURE_RATE", LaunchConfiguration("suction_failure_rate")
+    )
 
     # Gazebo, robot model and controllers.
     simulation = IncludeLaunchDescription(
@@ -37,16 +48,10 @@ def generate_launch_description():
         }.items(),
     )
 
-    # Motion planning.
     moveit = IncludeLaunchDescription(
         PythonLaunchDescriptionSource(
-            share_path("ur_moveit_config", "launch", "ur_moveit.launch.py")
-        ),
-        launch_arguments={
-            "ur_type": "ur5e",
-            "use_sim_time": "true",
-            "launch_rviz": "false",
-        }.items(),
+            share_path("sorting_cell_moveit_config", "launch", "move_group.launch.py")
+        )
     )
 
     # Our own RViz layout, which adds the camera and the detected objects.
@@ -57,7 +62,7 @@ def generate_launch_description():
         condition=IfCondition(LaunchConfiguration("rviz")),
     )
 
-    # Camera topics, plus the services used to add and remove objects.
+    # Camera and suction topics, plus the services to add and remove objects.
     bridge = Node(
         package="ros_gz_bridge",
         executable="parameter_bridge",
@@ -95,5 +100,5 @@ def generate_launch_description():
     )
 
     return LaunchDescription(
-        [*arguments, simulation, moveit, rviz, bridge, cloud_bridge, perception]
+        [*arguments, failure_rate, simulation, moveit, rviz, bridge, cloud_bridge, perception]
     )
