@@ -1,0 +1,17 @@
+task_node:
+  ros__parameters:
+    # Share of the maximum joint and Cartesian limits, from 0 to 1.
+    travel_speed: 0.5
+    approach_speed: 0.25
+    # Height of the suction cup above the table for moves between places, in
+    # meters. A held object must clear the bins (0.10 m tall).
+    travel_height: 0.25
+    # Height of the suction cup when it releases an object into an empty bin.
+    release_height: 0.15
+
+    # Inverse kinematics, used to choose the posture of the arm.
+    robot_description_kinematics:
+      ur_manipulator:
+        kinematics_solver: kdl_kinematics_plugin/KDLKinematicsPlugin
+        kinematics_solver_search_resolution: 0.005
+        kinematics_solver_timeout: 0.05
