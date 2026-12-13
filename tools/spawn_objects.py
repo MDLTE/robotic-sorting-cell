@@ -10,6 +10,7 @@ the simulation is up:
 import argparse
 import math
 import random
+import re
 import subprocess
 import sys
 import time
@@ -90,6 +91,19 @@ def existing_objects():
         if "ground_plane" in names:
             return [name for name in names if name.startswith(PREFIX)]
     sys.exit("Could not list the objects in Gazebo, is the simulation running?")
+
+
+def object_position(name):
+    """Return the current x, y, z of an object in the world frame."""
+    for _ in range(5):
+        output = subprocess.run(
+            ["gz", "model", "-m", name, "-p"], capture_output=True, text=True, timeout=15
+        ).stdout
+        # The first vector is the position and the second one the orientation.
+        vector = re.search(r"\[(\S+) (\S+) (\S+)\]", output)
+        if vector:
+            return tuple(float(value) for value in vector.groups())
+    sys.exit(f"Could not read the position of {name}")
 
 
 def wait_for_objects(names):

@@ -4,6 +4,7 @@
 #include <chrono>
 #include <numeric>
 #include <rclcpp/rclcpp.hpp>
+#include <stdexcept>
 #include <thread>
 
 #include "sorting_cell_task/bt_nodes.hpp"
@@ -48,6 +49,10 @@ int main(int argc, char ** argv)
 
   bool success = false;
   try {
+    // With simulated time, the clock reads zero until Gazebo publishes it.
+    if (!node->get_clock()->wait_until_started(rclcpp::Duration::from_seconds(10.0))) {
+      throw std::runtime_error("No clock received, is the simulation running?");
+    }
     const auto cell = std::make_shared<Cell>(node);
     BT::BehaviorTreeFactory factory;
     sorting_cell_task::register_nodes(factory, cell);
