@@ -1,0 +1,73 @@
+<root BTCPP_format="4" main_tree_to_execute="SortObjects">
+  <!-- Sort one object after another. Ends when LookAtTable finds none. -->
+  <BehaviorTree ID="SortObjects">
+    <KeepRunningUntilFailure>
+      <Sequence>
+        <!-- Go straight to the next known object. Only when there are none left,
+             move out of the camera view and look again. -->
+        <Fallback>
+          <TakeNextObject object="{object}"/>
+          <Sequence>
+            <MoveToReady/>
+            <LookAtTable/>
+            <TakeNextObject object="{object}"/>
+          </Sequence>
+        </Fallback>
+        <Fallback>
+          <Sequence>
+            <RetryUntilSuccessful num_attempts="3">
+              <Fallback>
+                <SubTree ID="PickObject" object="{object}"/>
+                <!-- Look again before the next attempt. -->
+                <ForceFailure>
+                  <SubTree ID="PrepareRetry" object="{object}"/>
+                </ForceFailure>
+              </Fallback>
+            </RetryUntilSuccessful>
+            <SubTree ID="PlaceObject" object="{object}"/>
+          </Sequence>
+          <!-- Continue with the other objects. -->
+          <Sequence>
+            <SuctionOff/>
+            <SkipObject object="{object}"/>
+            <ForceSuccess>
+              <Raise/>
+            </ForceSuccess>
+          </Sequence>
+        </Fallback>
+      </Sequence>
+    </KeepRunningUntilFailure>
+  </BehaviorTree>
+
+  <BehaviorTree ID="PickObject">
+    <Sequence>
+      <MoveAboveObject object="{object}"/>
+      <SuctionOn/>
+      <LowerToObject object="{object}"/>
+      <WaitForGrip timeout_ms="500"/>
+      <Raise/>
+      <IsHolding/>
+      <AttachToScene object="{object}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="PrepareRetry">
+    <Sequence>
+      <SuctionOff/>
+      <Raise/>
+      <MoveToReady/>
+      <FindObjectAgain object="{object}"/>
+    </Sequence>
+  </BehaviorTree>
+
+  <BehaviorTree ID="PlaceObject">
+    <Sequence>
+      <MoveAboveBin object="{object}"/>
+      <LowerIntoBin object="{object}"/>
+      <IsHolding/>
+      <SuctionOff/>
+      <CountSorted object="{object}"/>
+      <Raise/>
+    </Sequence>
+  </BehaviorTree>
+</root>

@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>sorting_cell_gazebo</name>
+  <version>0.1.0</version>
+  <description>Gazebo plugin that simulates the suction gripper.</description>
+  <maintainer email="marcelo.dlte@gmail.com">Marcelo De La Torre</maintainer>
+  <license>MIT</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <depend>gz_plugin_vendor</depend>
+  <depend>gz_sim_vendor</depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+    <!-- Lets gz_sim.launch.py find the plugin. -->
+    <gazebo_ros plugin_path="${prefix}/../../lib"/>
+  </export>
+</package>
